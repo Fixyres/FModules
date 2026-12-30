@@ -1,7 +1,7 @@
 HOTARU = {
     "id": "fheta",
     "name": "FHeta",
-    "version": "9.6.0",
+    "version": "9.5.3",
     "developer": "@NFModules",
     "banner": "https://raw.githubusercontent.com/Fixyres/FModules/refs/heads/main/assets/FHeta/logo.png",
     "commands": ["fheta"],
@@ -73,7 +73,7 @@ HOTARU = {
     },
 }
 
-__version__ = (9, 6, 0)
+__version__ = (9, 5, 3)
 
 # meta developer: @NFModules
 # meta pic: https://raw.githubusercontent.com/Fixyres/FModules/refs/heads/main/assets/FHeta/logo.png
