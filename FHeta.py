@@ -3,7 +3,7 @@ HOTARU = {
     "name": "FHeta",
     "version": "9.5.3",
     "developer": "@NFModules",
-    "banner": "https://raw.githubusercontent.com/Fixyres/FModules/refs/heads/main/assets/FHeta/logo.png",
+    "banner": "https://raw.githubusercontent.com/Fixyres/FModules/refs/heads/main/assets/FHeta/fheta.png",
     "commands": ["fheta"],
     "inline_commands": ["fheta"],
     "capabilities": ["net", "state", "mt", "modules"],
@@ -21,7 +21,11 @@ HOTARU = {
     "lexicon": {
         "en": {
             "description": "Module for searching modules and collections! Watch all FHeta news in @NFHeta_Updates!",
-            "commands": {"fheta": {"description": "(query) - search modules and collections."}},
+            "commands": {
+                "fheta": {
+                    "description": "(query) - search modules and collections. Inline works too, fheta (query) through your bot."
+                }
+            },
             "inline_commands": {
                 "fheta": {"title": "FHeta", "description": "(query) - search modules and collections."}
             },
@@ -32,7 +36,11 @@ HOTARU = {
         },
         "ru": {
             "description": "Модуль для поиска модулей и коллекций! Следите за всеми новостями FHeta в @NFHeta_Updates!",
-            "commands": {"fheta": {"description": "(запрос) - поиск модулей и коллекций."}},
+            "commands": {
+                "fheta": {
+                    "description": "(запрос) - поиск модулей и коллекций. Инлайн тоже есть, fheta (запрос) через вашего бота."
+                }
+            },
             "inline_commands": {"fheta": {"title": "FHeta", "description": "(запрос) - поиск модулей и коллекций."}},
             "config_fields": {
                 "install_via_fheta": "Включить Install via FHeta?",
@@ -41,7 +49,11 @@ HOTARU = {
         },
         "uk": {
             "description": "Модуль для пошуку модулів і колекцій! Слідкуйте за всіма новинами FHeta в @NFHeta_Updates!",
-            "commands": {"fheta": {"description": "(запит) - пошук модулів і колекцій."}},
+            "commands": {
+                "fheta": {
+                    "description": "(запит) - пошук модулів і колекцій. Інлайн теж є, fheta (запит) через вашого бота."
+                }
+            },
             "inline_commands": {"fheta": {"title": "FHeta", "description": "(запит) - пошук модулів і колекцій."}},
             "config_fields": {
                 "install_via_fheta": "Увімкнути Install via FHeta?",
@@ -50,7 +62,11 @@ HOTARU = {
         },
         "kz": {
             "description": "Модульдер мен жинақтарды іздеу модулі! FHeta барлық жаңалықтарын @NFHeta_Updates арнасында қадағалаңыз!",
-            "commands": {"fheta": {"description": "(сұрау) - модульдер мен жинақтарды іздеу."}},
+            "commands": {
+                "fheta": {
+                    "description": "(сұрау) - модульдер мен жинақтарды іздеу. Инлайн да бар, ботыңыз арқылы fheta (сұрау)."
+                }
+            },
             "inline_commands": {
                 "fheta": {"title": "FHeta", "description": "(сұрау) - модульдер мен жинақтарды іздеу."}
             },
@@ -61,7 +77,11 @@ HOTARU = {
         },
         "ja": {
             "description": "モジュールとコレクション検索用モジュール！@NFHeta_UpdatesでFHetaのすべてのニュースをフォローしてください！",
-            "commands": {"fheta": {"description": "(クエリ) - モジュールとコレクションを検索します。"}},
+            "commands": {
+                "fheta": {
+                    "description": "(クエリ) - モジュールとコレクションを検索します。インラインでも使えます。ボット経由で fheta (クエリ)。"
+                }
+            },
             "inline_commands": {
                 "fheta": {"title": "FHeta", "description": "(クエリ) - モジュールとコレクションを検索します。"}
             },
@@ -2385,8 +2405,10 @@ class FHetaHotaru:
     async def edit(
         self, target: Any, text: str, buttons: list[list[dict[str, Any]]], banner: str | None = None
     ) -> None:
-        picture = f'<img src="{utils.escape_html(banner).replace("&amp;", "&")}"/>\n' if banner else ""
-        self.reply.update(text=text, rows=self.rows(buttons), banner=picture)
+        link = re.sub(r"/([a-z])([a-z]*\.(?:png|mp4))$", lambda name: f"/%{ord(name[1]):02X}{name[2]}", banner or "")
+        picture = f'<img src="{utils.escape_html(link).replace("&amp;", "&")}"/>\n' if link else ""
+        text = text.replace("\n<blockquote", "<blockquote")
+        self.reply.update(text=text, rows=self.rows(buttons), banner=picture, rich=True)
         if self.form is not None:
             await self.ctx.screens.show({**self.reply, "form_id": self.form, "op": "edit"})
 
@@ -2431,6 +2453,7 @@ class FHetaHotaru:
             bots = {item.get("via_bot_id") for item in found["messages"] if item.get("out")}
             name = next((user.get("username") for user in found["users"] if user.get("id") in bots), None)
             if name:
+                self.inline.bot_username = name
                 self.set("bot", name)
 
     async def command(self, query: str) -> Any:
@@ -2443,15 +2466,15 @@ class FHetaHotaru:
             return None
         shown = f"<code>{utils.escape_html(query)}</code>"
         searching = f"{self.ui.emoji('search')} <b>{self.strings['search'].format(query=shown)}</b>"
-        self.form = await self.ctx.screens.show({"text": searching, "rows": []})
+        self.form = await self.ctx.screens.show({"text": searching, "rows": [], "rich": True})
+        if not self.inline.bot_username:
+            self.scout()
         modules = await self.search(query)
         if not modules:
             await self.edit(None, f"{self.ui.emoji('error')} <b>{self.strings['notfound'].format(query=shown)}</b>", [])
             return None
         self.remember({"query": query, "mods": modules})
         await self.navigate(None, 0, self.found["mods"], self.found["query"])
-        if not self.get("bot"):
-            self.scout()
         return None
 
     async def offer(self, query: str) -> list[dict[str, Any]]:
@@ -2494,6 +2517,9 @@ class FHetaHotaru:
             {"text": button["text"], "copy_text": button["copy"]} if "copy" in button else button
             for button in buttons or []
         ]
+        flat = re.sub(r"\n(?=<blockquote)|(?<=</blockquote>)\n+", "", text).replace("\n", "<br>")
+        rich = {"rich_message": {"_": "inputRichMessageHTML", "html": flat}}
+        plain = {"message_text": text, "parse_mode": "HTML"}
         return {
             "type": "article",
             "id": secrets.token_hex(8),
@@ -2501,7 +2527,7 @@ class FHetaHotaru:
             "description": description,
             "thumbnail_url": thumb,
             "message": text,
-            "input_message_content": {"message_text": text, "parse_mode": "HTML", "no_webpage": not banner},
+            "input_message_content": plain if banner else rich,
             **({"reply_markup": {"inline_keyboard": [line]}} if line else {}),
         }
 
@@ -2510,7 +2536,8 @@ class FHetaHotaru:
             return False
         found = await self.api.call("GET", "admin/sign/inbox") or []
         for review in found:
-            self.form = await self.ctx.screens.show({"text": f"{self.ui.emoji('search')} <b>...</b>", "rows": []})
+            waiting = f"{self.ui.emoji('search')} <b>...</b>"
+            self.form = await self.ctx.screens.show({"text": waiting, "rows": [], "rich": True})
             await self.present(review)
         return bool(found)
 
