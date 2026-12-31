@@ -21,11 +21,7 @@ HOTARU = {
     "lexicon": {
         "en": {
             "description": "Module for searching modules and collections! Watch all FHeta news in @NFHeta_Updates!",
-            "commands": {
-                "fheta": {
-                    "description": "(query) - search modules and collections. Inline works too, fheta (query) through your bot."
-                }
-            },
+            "commands": {"fheta": {"description": "(query) - search modules and collections."}},
             "inline_commands": {
                 "fheta": {"title": "FHeta", "description": "(query) - search modules and collections."}
             },
@@ -36,11 +32,7 @@ HOTARU = {
         },
         "ru": {
             "description": "Модуль для поиска модулей и коллекций! Следите за всеми новостями FHeta в @NFHeta_Updates!",
-            "commands": {
-                "fheta": {
-                    "description": "(запрос) - поиск модулей и коллекций. Инлайн тоже есть, fheta (запрос) через вашего бота."
-                }
-            },
+            "commands": {"fheta": {"description": "(запрос) - поиск модулей и коллекций."}},
             "inline_commands": {"fheta": {"title": "FHeta", "description": "(запрос) - поиск модулей и коллекций."}},
             "config_fields": {
                 "install_via_fheta": "Включить Install via FHeta?",
@@ -49,11 +41,7 @@ HOTARU = {
         },
         "uk": {
             "description": "Модуль для пошуку модулів і колекцій! Слідкуйте за всіма новинами FHeta в @NFHeta_Updates!",
-            "commands": {
-                "fheta": {
-                    "description": "(запит) - пошук модулів і колекцій. Інлайн теж є, fheta (запит) через вашого бота."
-                }
-            },
+            "commands": {"fheta": {"description": "(запит) - пошук модулів і колекцій."}},
             "inline_commands": {"fheta": {"title": "FHeta", "description": "(запит) - пошук модулів і колекцій."}},
             "config_fields": {
                 "install_via_fheta": "Увімкнути Install via FHeta?",
@@ -62,11 +50,7 @@ HOTARU = {
         },
         "kz": {
             "description": "Модульдер мен жинақтарды іздеу модулі! FHeta барлық жаңалықтарын @NFHeta_Updates арнасында қадағалаңыз!",
-            "commands": {
-                "fheta": {
-                    "description": "(сұрау) - модульдер мен жинақтарды іздеу. Инлайн да бар, ботыңыз арқылы fheta (сұрау)."
-                }
-            },
+            "commands": {"fheta": {"description": "(сұрау) - модульдер мен жинақтарды іздеу."}},
             "inline_commands": {
                 "fheta": {"title": "FHeta", "description": "(сұрау) - модульдер мен жинақтарды іздеу."}
             },
@@ -77,11 +61,7 @@ HOTARU = {
         },
         "ja": {
             "description": "モジュールとコレクション検索用モジュール！@NFHeta_UpdatesでFHetaのすべてのニュースをフォローしてください！",
-            "commands": {
-                "fheta": {
-                    "description": "(クエリ) - モジュールとコレクションを検索します。インラインでも使えます。ボット経由で fheta (クエリ)。"
-                }
-            },
+            "commands": {"fheta": {"description": "(クエリ) - モジュールとコレクションを検索します。"}},
             "inline_commands": {
                 "fheta": {"title": "FHeta", "description": "(クエリ) - モジュールとコレクションを検索します。"}
             },
@@ -2402,13 +2382,16 @@ class FHetaHotaru:
         if text:
             self.reply.update(toast=text, alert=alert)
 
+    def tight(self, text: str) -> str:
+        text = re.sub(r"\n+(.+)\n<blockquote expandable>", r"<blockquote expandable>\1\n", text)
+        return re.sub(r"</blockquote>\n+", "</blockquote>", text)
+
     async def edit(
         self, target: Any, text: str, buttons: list[list[dict[str, Any]]], banner: str | None = None
     ) -> None:
         link = re.sub(r"/([a-z])([a-z]*\.(?:png|mp4))$", lambda name: f"/%{ord(name[1]):02X}{name[2]}", banner or "")
         picture = f'<img src="{utils.escape_html(link).replace("&amp;", "&")}"/>\n' if link else ""
-        text = text.replace("\n<blockquote", "<blockquote")
-        self.reply.update(text=text, rows=self.rows(buttons), banner=picture, rich=True)
+        self.reply.update(text=self.tight(text), rows=self.rows(buttons), banner=picture, rich=True)
         if self.form is not None:
             await self.ctx.screens.show({**self.reply, "form_id": self.form, "op": "edit"})
 
@@ -2517,8 +2500,7 @@ class FHetaHotaru:
             {"text": button["text"], "copy_text": button["copy"]} if "copy" in button else button
             for button in buttons or []
         ]
-        flat = re.sub(r"\n(?=<blockquote)|(?<=</blockquote>)\n+", "", text).replace("\n", "<br>")
-        rich = {"rich_message": {"_": "inputRichMessageHTML", "html": flat}}
+        rich = {"rich_message": {"_": "inputRichMessageHTML", "html": self.tight(text).replace("\n", "<br>")}}
         plain = {"message_text": text, "parse_mode": "HTML"}
         return {
             "type": "article",
