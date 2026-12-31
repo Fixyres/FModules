@@ -2184,7 +2184,7 @@ class FHetaHotaru:
     def __init__(self, ctx: Any = None) -> None:
         self.ctx = ctx
         host = self.get("host", {"lang": "en", "prefix": "."})
-        if ctx is not None and host != (now := {"lang": ctx.i18n.language, "prefix": str(ctx.prefix)}):
+        if ctx is not None and host != (now := {"lang": ctx.i18n.language, "prefix": self.cap("$sys", op="prefix")}):
             self.set("host", host := now)
         self.host = host
         self.strings = {**FHeta.strings, **getattr(FHeta, f"strings_{host['lang']}", {})}
@@ -2385,7 +2385,7 @@ class FHetaHotaru:
             self.reply.update(toast=text, alert=alert)
 
     def tight(self, text: str) -> str:
-        text = re.sub(r"\n+(.+)\n<blockquote expandable>", r"<blockquote expandable>\1\n", text)
+        text = re.sub(r"\n+(.+)\n<blockquote expandable>", r"<footer>\n\1</footer><blockquote expandable>", text)
         return re.sub(r"</blockquote>\n+", "</blockquote>", text)
 
     async def edit(
@@ -2435,7 +2435,8 @@ class FHetaHotaru:
                 min_id=0,
                 hash=0,
             )
-            bots = {item.get("via_bot_id") for item in found["messages"] if item.get("out")}
+            saved = self.ctx.chat_id == self.ctx.message.from_id
+            bots = {item.get("via_bot_id") for item in found["messages"] if saved or item.get("out")}
             name = next((user.get("username") for user in found["users"] if user.get("id") in bots), None)
             if name:
                 self.inline.bot_username = name
@@ -2462,19 +2463,35 @@ class FHetaHotaru:
         await self.navigate(None, 0, self.found["mods"], self.found["query"])
         return None
 
+    async def pictures(self, links: list[str]) -> dict[str, float]:
+        now = time.time()
+        ready = {link: stamp for link, stamp in self.get("pictures", {}).items() if now - stamp < 3600}
+        for pause in (0, 1.5):
+            missing = [link for link in dict.fromkeys(links) if link not in ready]
+            if not missing:
+                break
+            await asyncio.sleep(pause)
+            for link in missing:
+                with contextlib.suppress(OSError, RuntimeError, ValueError, TypeError, KeyError):
+                    if self.mt("messages.getWebPagePreview", message=link)["media"]["webpage"].get("photo"):
+                        ready[link] = now
+        self.set("pictures", ready)
+        return ready
+
     async def offer(self, query: str) -> list[dict[str, Any]]:
         art = "https://raw.githubusercontent.com/Fixyres/FModules/refs/heads/main/assets/FHeta"
         shown = f"<code>{utils.escape_html(query)}</code>"
         modules = await self.search(query) if 0 < len(query) <= 168 else None
         if modules:
+            ready = await self.pictures([data["banner"] for data in modules[:50] if data.get("banner")])
             return [
                 self.card_of(
                     data.get("name") or "",
                     self.ui.text(data.get("description"))[:250],
                     data.get("icon") or data.get("avatar") or f"{art}/empty_pic.png",
-                    super(FHetaHotaru, self).banner(self.ui.format(data), data),
+                    self.ui.format(data),
                     [button for button in self.ui.buttons(0, [data], query)[0] if "callback" not in button],
-                    data.get("banner"),
+                    data["banner"] if data.get("banner") in ready else None,
                 )
                 for data in modules[:50]
             ]
@@ -2502,8 +2519,8 @@ class FHetaHotaru:
             {"text": button["text"], "copy_text": button["copy"]} if "copy" in button else button
             for button in buttons or []
         ]
-        rich = {"rich_message": {"_": "inputRichMessageHTML", "html": self.tight(text).replace("\n", "<br>")}}
-        plain = {"message_text": text, "parse_mode": "HTML"}
+        picture = f'<img src="{utils.escape_html(banner)}"/>' if banner else ""
+        page = picture + self.tight(text).replace("\n", "<br>")
         return {
             "type": "article",
             "id": secrets.token_hex(8),
@@ -2511,7 +2528,7 @@ class FHetaHotaru:
             "description": description,
             "thumbnail_url": thumb,
             "message": text,
-            "input_message_content": plain if banner else rich,
+            "input_message_content": {"rich_message": {"_": "inputRichMessageHTML", "html": page}},
             **({"reply_markup": {"inline_keyboard": [line]}} if line else {}),
         }
 
