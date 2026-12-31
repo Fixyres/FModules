@@ -76,6 +76,8 @@ HOTARU = {
 __version__ = (9, 5, 3)
 
 # meta developer: @NFModules
+# meta version: 9.5.3
+# meta description: en: Module for searching modules and collections! Watch all FHeta news in @NFHeta_Updates! | ru: Модуль для поиска модулей и коллекций! Следите за всеми новостями FHeta в @NFHeta_Updates! | uk: Модуль для пошуку модулів і колекцій! Слідкуйте за всіма новинами FHeta в @NFHeta_Updates!
 # meta pic: https://raw.githubusercontent.com/Fixyres/FModules/refs/heads/main/assets/FHeta/logo.png
 # meta banner: https://raw.githubusercontent.com/Fixyres/FModules/refs/heads/main/assets/FHeta/logo.png
 # scope: hikka_min 1.6.3
